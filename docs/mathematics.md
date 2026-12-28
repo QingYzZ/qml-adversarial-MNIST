@@ -1,54 +1,10 @@
-# What reaches the loss?
+# How the circuit affects classification
 
-The archived hybrid multiplies every image by the same scalar. Two separate mechanisms prevent a useful gradient reaching the circuit. The replacement produces six coefficients **per image**. Its measured outputs require only 57 of the original 72 angle coordinates.
+The hybrid model learns six channel scales for each image. This note follows the gradient through the gate, derives a 57-coordinate version of the circuit, and measures how predictions change when we reset or bypass the trained gate.
 
-[Archived network](../archive/2025/MNIST/LewHybridNN.py) · [Current model](../qml_mnist/models.py) · [Simulator](../qml_mnist/circuit.py) · [Numerical checks](../qml_mnist/mathematics.py)
+[Model](../qml_mnist/models.py) · [Simulator](../qml_mnist/circuit.py) · [Numerical checks](../qml_mnist/mathematics.py)
 
-## 1. The archived scalar cancels the quantum signal
-
-For each of the 16 computational basis states $i$, the archived [quantum layer](../archive/2025/MNIST/LewHybridNN.py#L26-L37) computes
-
-$$
-p_i = |\psi_i|^2,\qquad
-r_i = \left(0.8\tanh(0.8p_i)\right)^{0.3},\qquad
-x_i = r_i - \frac{1}{16}\sum_j r_j .
-$$
-
-The circuit starts from $|0000\rangle$ with batch size one. Its inputs consist solely of trainable angles. Image pixels and image features never enter this state preparation. A data-independent circuit can still generate useful shared parameters in principle. This particular reduction loses its output.
-
-The [mapping stack](../archive/2025/MNIST/LewHybridNN.py#L39-L52) has widths $5\to4\to20\to4\to1$. Every operation is affine, so the entire network acts on the bit string $b_i\in\{0,1\}^4$ and centered feature $x_i$ as
-
-$$
-f(b_i,x_i)=w^\top b_i+a x_i+d .
-$$
-
-Each bit is one in exactly eight rows. The centered column has zero mean. Therefore, for every choice of circuit parameters,
-
-$$
-m=\frac1{16}\sum_i f(b_i,x_i)=\frac12\sum_{q=0}^3 w_q+d .
-$$
-
-The derivative of this scalar with respect to any circuit angle is zero wherever the intermediate functions are differentiable. Floating-point arithmetic can leave a tiny residual. The power $p^{0.3}$ also has an unbounded derivative at zero, another reason to avoid relying on this chain.
-
-There is a second break at [`.mean().item()`](../archive/2025/MNIST/LewHybridNN.py#L73). Converting the mean to a Python number disconnects the **mapping network as well as the circuit** from the classification loss. Removing only `.item()` leaves the cancellation above. Adding a nonlinearity alone leaves the disconnection. Calling `.item()` on a metric after the loss has been computed is harmless for that loss. See [PyTorch's differentiability note](https://docs.pytorch.org/docs/2.9/generated/torch.Tensor.item.html).
-
-### Checks on the actual checkpoint
-
-One Adam step on the first four training examples using the archived classes gave the following results. A missing gradient is different from a gradient tensor filled with zeros.
-
-| Component | Scalars | Tensors with a gradient | Tensors changed |
-|---|---:|---:|---:|
-| Quantum circuit | 72 | 0 / 24 | 0 / 24 |
-| Affine mapping | 213 | 0 / 8 | 0 / 8 |
-| CNN | 34,622 | 8 / 8 | 8 / 8 |
-
-- The scalar was **−0.4670486450**. Replacing all 16 centered inputs with zeros left the scalar unchanged to the recorded precision.
-- Keeping the mean as a tensor yielded a maximum absolute derivative of about $1.59\times10^{-10}$ for the **scalar** with respect to the circuit weights. This probes the mapping before the loss. The algebra explains the near-zero value.
-- The archived code applies $m$ after ReLU and **before** max pooling. For a window of nonnegative activations $h_i$ and $m<0$, $\max_i(mh_i)=m\min_i h_i$. Moving the multiplier after pooling would change the model. A trained classifier can still achieve high accuracy with this fixed operation.
-
-The [source probe](../scripts/audit_torchquantum.py), [recorded numbers](../results/legacy/torchquantum.json) and [pooling regression test](../tests/test_models.py) preserve these distinctions. The archive cannot establish how every earlier development version behaved.
-
-## 2. A differentiable image-conditioned alternative
+## Image-conditioned channel scaling
 
 Let $F\in\mathbb{R}^{6\times12\times12}$ be the output of the first convolution, ReLU and max pool. All operations below apply independently to each example. With trainable affine layers $E$ and $R$,
 
@@ -83,7 +39,7 @@ The probability sum is one. A raw sum of **all** probabilities would be constant
 
 [Independent dense-matrix and finite-difference checks](../tests/test_circuit.py) test the gate order, bit convention, unitarity, state normalization and gradients with respect to all 72 coordinates and four inputs. [Network tests](../tests/test_models.py) also verify a real optimizer step, batch independence and logit sensitivity.
 
-## 3. Fifteen redundant angle directions
+## Fifteen redundant angle directions
 
 This reduction is specific to this ordered ring and computational-basis probabilities. It does not claim equality of the final complex state vectors.
 
@@ -100,7 +56,7 @@ $$
 
 Corresponding raw and compact initializations implement the same probability map up to rounding. Adam updates depend on the choice of coordinates. Independent training runs need not end at the same model. Even the frozen controls can diverge during training through finite-precision effects. The compact model is an additional experiment using the same training and evaluation protocol.
 
-## 4. A real-valued reconstruction and a rank check
+## A real-valued reconstruction and a rank check
 
 For a single encoded qubit,
 
@@ -140,7 +96,7 @@ This is evidence for local rank at the sampled weights. It is neither a global u
 
 [Five-seed raw audit](../results/full/audit.json) · [Five-seed compact audit](../results/compact/audit.json)
 
-## 5. How much does the circuit affect classification?
+## How much does the circuit affect classification?
 
 A nonzero gradient establishes that a path exists. To measure its effect, each intervention below keeps a trained CNN fixed and uses only its own validation split. Reset replaces circuit weights with their initialization while retaining the trained encoder and readout. Rolling moves each image's six scales to the next example, preserving their distribution. Bypass replaces all scales with ones.
 

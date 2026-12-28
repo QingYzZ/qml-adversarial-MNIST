@@ -1,6 +1,6 @@
 # Experiments and evidence
 
-All figures in the [main README](../README.md) use the CPU **full** run. The 57-coordinate follow-up and the CUDA runs are reported separately. For checkpoint provenance and scores from the old study, see [history](history.md).
+All figures in the [main README](../README.md) use the CPU **full** run. The 57-coordinate follow-up and the CUDA runs are reported separately.
 
 ## Clean accuracy across protocols
 
@@ -42,7 +42,7 @@ The raw CPU hybrid made three fewer correct decisions than the CNN across five r
 
 The 72-parameter MLP has biases in its first linear layer only, with tanh after both layers. The 57-parameter MLP has two bias-free linear layers with tanh and a learned scalar times the input added before the last tanh. Both compare against the circuit *inside* the same encoder and readout. Equal counts do not imply equal effective dimension, compute or inductive bias.
 
-The [raw diagnostics](../results/full/diagnostics.csv) show circuit gradient norms of 0.000794 to 0.006109 on the first batch and final L2 displacements of 0.715 to 1.121. In the [compact version](../results/compact/diagnostics.csv), those ranges were 0.000731 to 0.005753 and 0.673 to 0.983. Frozen circuit displacement was zero. The [interventions](mathematics.md#5-how-much-does-the-circuit-affect-classification) measure how these changes affect predictions.
+The [raw diagnostics](../results/full/diagnostics.csv) show circuit gradient norms of 0.000794 to 0.006109 on the first batch and final L2 displacements of 0.715 to 1.121. In the [compact version](../results/compact/diagnostics.csv), those ranges were 0.000731 to 0.005753 and 0.673 to 0.983. Frozen circuit displacement was zero. The [interventions](mathematics.md#how-much-does-the-circuit-affect-classification) measure how these changes affect predictions.
 
 ## Corruption analysis
 

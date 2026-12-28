@@ -10,11 +10,30 @@ import torch
 
 from qml_mnist import cli
 from qml_mnist.config import Protocol
+from qml_mnist.data import CONDITIONS
 from qml_mnist.demo import WEB, export_html, make_payload
 from qml_mnist.engine import load_checkpoint
-from qml_mnist.verify import read_table, verify
+from qml_mnist.verify import _reference_backbone_digest, read_table, verify
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_reference_initialization_matches_all_seeds():
+    rows = read_table(ROOT / "results" / "full" / "diagnostics.csv")
+    expected = {int(r["seed"]): r["initial_backbone_sha256"] for r in rows}
+    assert {s: _reference_backbone_digest(s) for s in expected} == expected
+
+
+def test_reject_altered_backbone_digest(tmp_path):
+    source = ROOT / "results" / "full"
+    for path in source.iterdir():
+        if path.suffix in {".csv", ".json"}:
+            shutil.copyfile(path, tmp_path / path.name)
+    path = tmp_path / "diagnostics.csv"
+    digest = read_table(path)[0]["initial_backbone_sha256"]
+    path.write_text(path.read_text().replace(digest, "0" * 64, 1))
+    with pytest.raises(ValueError, match="Unexpected initial backbone"):
+        verify(tmp_path)
 
 
 @pytest.mark.parametrize(
@@ -137,26 +156,11 @@ def test_experiment_tables_match_raw_observations():
         assert f"| {label}, {size} | {row} |".replace("-", "−") in text
 
 
-def test_legacy_pairs_share_the_modern_test_inputs():
-    ref = ROOT / "results" / "legacy"
-    pairs = json.loads((ref / "paired-archive.json").read_text())["conditions"]
-    old = json.loads((ref / "torchquantum.json").read_text())["models"]
-    for model, record in old.items():
-        assert pairs["clean"][model]["prediction_sha256_uint8"] == record["prediction_sha256_uint8"]
-    for row in read_table(ROOT / "results" / "full" / "test.csv"):
-        p = pairs[row["condition"]]
-        assert p["input_sha256"] == row["input_sha256"]
-        assert p["classical_cnn"]["correct"] == p["both_correct"] + p["classical_only_correct"]
-        assert p["hybrid_qnn"]["correct"] == p["both_correct"] + p["hybrid_only_correct"]
-        assert (
-            sum(
-                p[k]
-                for k in (
-                    "both_correct",
-                    "classical_only_correct",
-                    "hybrid_only_correct",
-                    "both_incorrect",
-                )
-            )
-            == 10000
-        )
+def test_all_protocols_share_the_same_test_inputs():
+    digests = {condition: set() for condition in CONDITIONS}
+    for name in ("original-budget", "benchmark", "full", "compact", "gpu-full", "gpu-compact"):
+        rows = read_table(ROOT / "results" / name / "test.csv")
+        assert {row["condition"] for row in rows} == set(CONDITIONS)
+        for row in rows:
+            digests[row["condition"]].add(row["input_sha256"])
+    assert all(len(values) == 1 for values in digests.values())

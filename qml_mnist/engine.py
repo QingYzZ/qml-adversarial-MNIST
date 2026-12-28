@@ -186,7 +186,7 @@ def save_checkpoint(path: Path, model: DigitCNN, seed: int, cfg: Protocol) -> No
 def load_checkpoint(path: Path, device: torch.device) -> tuple[DigitCNN, int, Protocol]:
     payload = torch.load(path, map_location="cpu", weights_only=True)
     if not isinstance(payload, dict) or payload.get("format") != 1:
-        raise ValueError("Use a new-format checkpoint. For 2025 weights run the legacy command.")
+        raise ValueError("Expected a format-1 checkpoint saved by qml_mnist.")
     protocol = Protocol.from_dict(payload["protocol"])
     seed, kind = payload["seed"], payload["model"]
     if seed not in protocol.seeds or kind not in protocol.models:

@@ -13,7 +13,6 @@ from .config import Protocol
 from .data import CONDITIONS, load, normalize, prepare
 from .engine import configure, load_checkpoint
 from .experiment import evaluate_models, run
-from .legacy import replay
 from .models import MODELS
 
 
@@ -52,8 +51,6 @@ def parser() -> argparse.ArgumentParser:
     src.add_argument("--index", type=int, help="Index in the official test partition")
     src.add_argument("--image", type=Path, help="Centered light digit on a dark background")
     infer.add_argument("--invert", action="store_true", help="Invert a dark-on-light image")
-    legacy = sub.add_parser("legacy", parents=[data], help="Re-score the historical weights on CPU")
-    legacy.add_argument("--archive", type=Path, default=Path("archive/2025"))
     plots = sub.add_parser("plot", help="Plot metrics from a completed run")
     plots.add_argument("--run", type=Path, required=True)
     plots.add_argument("--out", type=Path)
@@ -142,8 +139,6 @@ def main(argv: list[str] | None = None) -> None:
             return
         elif args.command in ("evaluate", "predict"):
             result = infer(args)
-        elif args.command == "legacy":
-            result = replay(args.data, args.archive)
         elif args.command == "plot":
             from .plots import plot_run
 

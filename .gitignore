@@ -7,7 +7,6 @@
 !.env.example
 *.pt
 *.pth
-!archive/2025/*.pth
 !results/full/checkpoints/*-7.pt
 !results/compact/checkpoints/*-7.pt
 *.ckpt

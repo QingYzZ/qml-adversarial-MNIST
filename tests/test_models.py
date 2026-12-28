@@ -1,15 +1,9 @@
-import json
-from pathlib import Path
-
 import pytest
 import torch
 from torch.nn import functional as F
 
 from qml_mnist.engine import state_digest
-from qml_mnist.legacy import ArchivedCNN, load_historical, reconstruct_scale
 from qml_mnist.models import MODELS, build_model, parameter_counts
-
-ARCHIVE = Path(__file__).resolve().parents[1] / "archive" / "2025"
 
 
 def test_paired_initialization_and_parameter_budget():
@@ -62,36 +56,6 @@ def test_angle_changes_reach_logits():
     with torch.no_grad():
         model.transform.weights[0, 0, 0, 0] += 0.5
     assert (before - model(x)).abs().max() > 1e-6
-
-
-def test_archived_affine_cancellation_and_pooling_order():
-    state = load_historical(ARCHIVE, "hybrid_qnn")
-    scale, centered = reconstruct_scale(state)
-    # Predictions alone cannot validate the circuit because the mean loses its signal.
-    record = ARCHIVE.parents[1] / "results" / "legacy" / "torchquantum.json"
-    probe = json.loads(record.read_text(encoding="utf-8"))["models"]["hybrid_qnn"]
-    torch.testing.assert_close(centered, torch.tensor(probe["centered_state"]), atol=5e-7, rtol=0)
-    assert abs(float(centered.mean())) < 1e-6
-    assert abs(float(scale) - probe["scale"]) < 1e-6
-    altered = {
-        k: torch.zeros_like(t) if k.startswith("QuantumNN.") else t for k, t in state.items()
-    }
-    other_scale, other_centered = reconstruct_scale(altered)
-    assert not torch.allclose(other_centered, centered)
-    torch.testing.assert_close(scale, other_scale, atol=1e-6, rtol=0)
-    m = ArchivedCNN(state, scale)
-    x = torch.randn(2, 1, 28, 28)
-    features = F.relu(m.conv1(x))
-    first = F.max_pool2d(features * scale, 2)
-    assert not torch.allclose(first, F.max_pool2d(features, 2) * scale)
-    second = F.max_pool2d(F.relu(m.conv2(first)), 2)
-    torch.testing.assert_close(m(x), m.fc2(F.relu(m.fc1(second.flatten(1)))))
-
-
-def test_legacy_hash_guard(tmp_path):
-    (tmp_path / "hybrid_qnn.pth").write_bytes(b"wrong")
-    with pytest.raises(ValueError, match="Unexpected"):
-        load_historical(tmp_path, "hybrid_qnn")
 
 
 def test_invalid_model_and_input():

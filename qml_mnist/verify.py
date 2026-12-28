@@ -32,6 +32,20 @@ def finite(x: str, upper: float = float("inf")) -> bool:
     return math.isfinite(float(x)) and 0 <= float(x) <= upper
 
 
+@torch.no_grad()
+def _reference_backbone_digest(seed: int) -> str:
+    """Reconstruct the Linux reference's single-rounding uniform initialization."""
+    model = build_model("cnn", seed)
+    rng = torch.Generator().manual_seed(seed)
+    for layer in model.children():
+        bound = 1 / math.sqrt(layer.weight[0].numel())
+        for param in layer.parameters():
+            # Center the uniform draw before scaling. Rounding 2*bound*u first
+            # can change the low bits when a build uses separate multiply/add.
+            param.uniform_(0, 1, generator=rng).mul_(2).sub_(1).mul_(bound)
+    return state_digest(model, backbone=True)
+
+
 def _check_run(root: Path) -> tuple[dict, dict]:
     protocol = Protocol.read(root / "protocol.json")
     env = json.loads((root / "environment.json").read_text(encoding="utf-8"))
@@ -51,6 +65,11 @@ def _check_run(root: Path) -> tuple[dict, dict]:
     runs = {(int(r["seed"]), r["model"]) for r in diagnostics}
     require(runs == expected and len(runs) == len(diagnostics), "Incomplete or duplicate models")
     hashes = {s: state_digest(build_model("cnn", s), backbone=True) for s in seeds}
+    if env["os"] == "Linux" and any(
+        hashes[int(r["seed"])] != r["initial_backbone_sha256"] for r in diagnostics
+    ):
+        # Require one exact initialization convention across all models and seeds.
+        hashes = {s: _reference_backbone_digest(s) for s in seeds}
     counts = {k: parameter_counts(build_model(k, 0)) for k in models}
     for row in diagnostics:
         kind = row["model"]

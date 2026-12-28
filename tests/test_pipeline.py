@@ -12,11 +12,10 @@ from torch.nn import functional as F
 from qml_mnist import experiment
 from qml_mnist.cli import main, read_image
 from qml_mnist.config import Protocol
-from qml_mnist.data import Samples
+from qml_mnist.data import Samples, load
 from qml_mnist.engine import fit, load_checkpoint, save_checkpoint, score, state_digest
-from qml_mnist.legacy import replay
 from qml_mnist.models import ORIGINAL_MODELS
-from qml_mnist.verify import verify
+from qml_mnist.verify import read_table, verify
 
 ROOT = Path(__file__).resolve().parents[1]
 CPU = torch.device("cpu")
@@ -182,13 +181,32 @@ def test_resume_uses_complete_checkpoints_only_and_rescores(tmp_path, monkeypatc
         experiment.run(cfg, tmp_path, tmp_path / "bad-hash", "cpu", resume_from=partial)
 
 
-@pytest.mark.skipif(
-    "MNIST_DATA" not in os.environ, reason="Set MNIST_DATA for the real-data replay"
-)
-def test_archived_prediction_digests():
-    result = replay(Path(os.environ["MNIST_DATA"]), ROOT / "archive" / "2025")
-    reference = json.loads((ROOT / "results" / "legacy" / "torchquantum.json").read_text())
-    for name, record in result.items():
-        saved = reference["models"][name]
-        assert record["correct"] == saved["correct"]
-        assert record["prediction_sha256_uint8"] == saved["prediction_sha256_uint8"]
+def test_reject_checkpoint_without_format(tmp_path):
+    path = tmp_path / "weights.pt"
+    torch.save({"weight": torch.ones(2)}, path)
+    with pytest.raises(ValueError, match="format-1 checkpoint"):
+        load_checkpoint(path, CPU)
+
+
+@pytest.mark.skipif("MNIST_DATA" not in os.environ, reason="Set MNIST_DATA to score real images")
+@pytest.mark.parametrize("run", ["full", "compact"])
+def test_published_clean_predictions(run):
+    folder = ROOT / "results" / run
+    cfg = Protocol.read(folder / "protocol.json")
+    seed = cfg.seeds[0]
+    models = [
+        load_checkpoint(folder / "checkpoints" / f"{kind}-{seed}.pt", CPU)[:2]
+        for kind in cfg.models
+    ]
+    test = load(Path(os.environ["MNIST_DATA"]), train=False)
+    rows, _ = experiment.evaluate_models(models, cfg, test, CPU, conditions=("clean",))
+    expected = {
+        r["model"]: r
+        for r in read_table(folder / "test.csv")
+        if r["condition"] == "clean" and int(r["seed"]) == seed
+    }
+    assert {row["model"] for row in rows} == set(expected) == set(cfg.models)
+    for row in rows:
+        ref = expected[row["model"]]
+        assert row["correct"] == int(ref["correct"])
+        assert row["prediction_sha256"] == ref["prediction_sha256"]

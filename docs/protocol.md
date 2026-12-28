@@ -4,14 +4,14 @@ The experiment compares ways to transform four learned features. The primary com
 
 ## Partitioning and random streams
 
-1. `prepare` checks the four decompressed IDX digests in [data.py](../qml_mnist/data.py). It first looks for local raw or gzip files under `data/MNIST/raw`. Only missing files trigger a download, from the listed public mirrors. An existing file with a bad digest raises an error. The reference download and the archived files matched.
+1. `prepare` checks the four decompressed IDX digests in [data.py](../qml_mnist/data.py). It first looks for local raw or gzip files under `data/MNIST/raw`. Only missing files trigger a download, from the listed public mirrors. An existing file with a bad digest raises an error.
 2. The verified 60,000 training and 10,000 test images had 60,000 and 10,000 distinct pixel byte strings, with zero exact matches across the split. This cannot rule out close visual duplicates or correlations between writers.
 3. A local CPU PyTorch generator with seed $s$ draws one permutation of all 60,000 training indices. Take the first `train_size`, then the next `val_size`. Discard the rest. This is an unstratified split. Each seed changes the split, the initialization and the shuffle. Each architecture for a given seed sees the same indices.
 4. Build a fresh model within an isolated CPU RNG context seeded with $s$. Allocate the four backbone layers in the same order. Every gated model allocates the encoder and readout before its transform. Both frozen and trainable circuits of a given family start with identical tensors. The raw circuit angles start uniform on $[-\pi/3,\pi/3]$. Compact initialization uses their [equivalent coordinates](mathematics.md).
 5. Epoch $e$ starts at 1. Its permutation of training positions uses a separate generator seeded with $s+10{,}000+e$. It does not depend on model construction, the order in which models are trained or validation calls. Keep the final partial minibatch. Run no training augmentations.
 6. `train` never opens the test partition. `run` completes **all** models, saves and reloads final checkpoints, then reads the test set. All reported protocols use the entire test partition. Only `smoke` uses a 256-image prefix for a quick pipeline check. Reuse of MNIST across studies makes comparisons exploratory.
 
-Normalization uses float32 raw intensity $u=p/255$ followed by $(u-0.1307)/0.3081$. These are the archived fixed constants. No test-set statistics are fitted. Validation uses clean inputs. No validation or test result selects a checkpoint.
+Normalization uses float32 raw intensity $u=p/255$ followed by $(u-0.1307)/0.3081$. These constants are fixed across runs. No test-set statistics are fitted. Validation uses clean inputs. No validation or test result selects a checkpoint.
 
 ## Training
 
@@ -23,7 +23,7 @@ Normalization uses float32 raw intensity $u=p/255$ followed by $(u-0.1307)/0.308
 | [Full](../configs/full.json) | 55,000 | 5,000 | 10,000 | 6 | 128 | 2,580 | 7, 17, 27, 37, 47 | 72 |
 | [Compact](../configs/compact.json) | 55,000 | 5,000 | 10,000 | 6 | 128 | 2,580 | 7, 17, 27, 37, 47 | 57 |
 
-**Original budget** uses the new architecture with the old sample count, batch size, epochs and learning rate. For an actual run of the old implementation, see [history](history.md).
+**Original budget** runs the same four models as the full comparison with 8,000 training examples and a batch size of four. It matches the training budget of the 2025 team project.
 
 [Training code](../qml_mnist/engine.py) uses Adam at 0.001 with standard betas (0.9, 0.999), epsilon $10^{-8}$, no weight decay, no schedule, `foreach=False` and no gradient clipping. The device transfer precedes optimizer creation. There is no dropout, batch normalization, mixed precision or early stopping. Forward values use float32 and complex64. Differentiation is reverse-mode automatic differentiation through the statevector.
 
@@ -81,6 +81,8 @@ python -m qml_mnist audit --run runs/full --out runs/full/audit.json
 ```
 
 `verify` checks record coverage, counts, permutation hashes, backbone initialization, diagnostic fields, paired test hashes, confusion matrices and recomputed summaries. `--seed 7` also reloads four weight files and matches their tensors to recorded state hashes. `--checkpoints` checks every model in a fresh run. `--against` compares the two protocols, the five CSV tables excluding elapsed time and the confusion matrices exactly. It excludes environment descriptions, figures, external demo checks and the separate math audit. Internal consistency checks cannot prove that a new training run took place.
+
+The initial weights of each convolution and linear layer are sampled uniformly on $[-b,b]$, where $b$ is the inverse square root of the number of inputs per output. Some PyTorch builds round the product before subtracting the offset. If native initialization does not match a Linux run, the verifier reconstructs the reference weights from the same uniform samples $u$ using $(2u-1)b$. Every recorded backbone digest across all seeds and models must match the same convention exactly. This check does not change training or the saved weights.
 
 The reference CPU runs used two PyTorch threads. A CUDA run uses deterministic algorithms, disables cuDNN benchmarking, requests IEEE float32 precision and sets a default cuBLAS workspace configuration before device initialization. Thread counts, libraries and device kernels can affect numerical results. Compare CUDA output to CUDA records separately. See [PyTorch's reproducibility notes](https://docs.pytorch.org/docs/2.9/notes/randomness.html) and [CUDA precision settings](https://docs.pytorch.org/docs/2.9/notes/cuda.html).
 
