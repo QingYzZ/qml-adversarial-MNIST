@@ -1,0 +1,20 @@
+{
+  "classical_cnn": {
+    "n": 10000,
+    "correct": 9744,
+    "accuracy": 0.9744,
+    "loss": 0.0788247016112045,
+    "sha256": "2245e70d9eada728450af2a72168c2cbc3c2d741625e5275386aaeddd27b24ae",
+    "scale": 1.0,
+    "prediction_sha256_uint8": "e9d8d561873b04a128d6023f43d0c71ee6ac407964ba8a846a72aa6c00d5ce17"
+  },
+  "hybrid_qnn": {
+    "n": 10000,
+    "correct": 9715,
+    "accuracy": 0.9715,
+    "loss": 0.09459238812025879,
+    "sha256": "341d5aa6784f30c1ff06380ca6942a5a5da854a9ceda4ad4beddc02f63be6087",
+    "scale": -0.46704864501953125,
+    "prediction_sha256_uint8": "1f37b1114d824c2547ee9b173f0321c8023c02859e004da62620ad94046aa344"
+  }
+}

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>MNIST · Four classifiers | Jilin Feng</title>
+<style>
+:root{color-scheme:light;--ink:#102f3e;--muted:#506a74;--teal:#006e61;--light:#e0f4ee;--edge:#d6e1df;--paper:#f4f7f5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 'Segoe UI',Arial,sans-serif}
+button{font:inherit;cursor:pointer;color:inherit;border:1px solid var(--edge);border-radius:8px;background:white}
+button:hover{background:#eef7f5;border-color:#97b6ae}
+button:focus-visible,summary:focus-visible{outline:3px solid #3d7fc9;outline-offset:3px}
+button:disabled{opacity:.45;cursor:default}
+h1,h2,h3,p{margin:0}
+main,header,footer{max-width:1160px;margin:auto;padding:0 26px}
+header{display:flex;justify-content:space-between;align-items:center;padding-top:23px;padding-bottom:20px}
+.brand{display:flex;gap:10px;align-items:center;font-size:15px;font-weight:650;letter-spacing:.01em}
+.logo{display:grid;grid-template-columns:repeat(3,6px);gap:3px;transform:rotate(-8deg)}
+.logo i{background:var(--teal);width:6px;height:6px;border-radius:1px}.logo i:nth-child(2n){opacity:.36}.logo i:nth-child(5){background:#d77837}
+.local{font-size:13px;color:var(--teal);display:flex;gap:7px;align-items:center}
+.local:before{content:'';background:#159879;width:7px;height:7px;border-radius:50%}
+.hero{border-top:1px solid #cbdad6;padding:26px 0;display:flex;align-items:end;justify-content:space-between;gap:14px;flex-wrap:wrap}
+h1{font:normal clamp(34px,4.4vw,56px)/1.1 Georgia,serif;letter-spacing:-.04em}
+.hero p{color:var(--muted);margin-top:9px;font-size:16px}
+.eyebrow{font-size:12px;color:var(--muted);font-weight:650;letter-spacing:.105em;text-transform:uppercase}
+.grid{display:grid;grid-template-columns:minmax(295px, .91fr) 1.61fr;gap:18px;align-items:stretch}
+.panel{background:white;border:1px solid var(--edge);border-radius:17px;padding:23px;min-width:0}
+.line{display:flex;align-items:center;gap:10px;justify-content:space-between}
+h2{font-size:19px;font-weight:650;line-height:1.25;letter-spacing:-.02em}
+.small{font-size:13px;color:var(--muted)}
+.controls{display:flex;gap:5px}.controls button{font-size:13px;padding:5px 10px;font-weight:600}
+#pad{display:block;touch-action:none;cursor:crosshair;width:100%;height:auto;aspect-ratio:1;border-radius:12px;background-color:#102e3e;background-image:radial-gradient(#315260 1px,transparent 1px);background-size:calc(100% / 14) calc(100% / 14);margin:17px auto 13px}
+.samples{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:9px;width:100%}
+.input{container-type:inline-size}
+@container (width < 306px){.samples{grid-template-columns:repeat(5,1fr);gap:6px}.samples button{min-height:40px}}
+.samples button{font-size:14px;font-weight:600;padding:6px 0;min-width:0}
+.samples .active{background:var(--light);color:#005849;border-color:#6ab1a4}
+.subtitle{font-size:14px;color:var(--muted);margin:5px 0 15px}
+.legend,.model{display:grid;grid-template-columns:minmax(105px, 1.22fr) .39fr minmax(99px,1.24fr) .62fr;align-items:center;gap:16px}
+.legend{font-size:12px;color:var(--muted);font-weight:550;margin:0 0 6px;padding:0 13px}
+.legend>*:nth-child(2),.model .digit{text-align:center}
+.legend>*:last-child,.model .test{text-align:right}
+.model{width:100%;font-size:15px;text-align:left;padding:9px 12px;border-color:transparent;border-radius:10px;margin-bottom:2px}
+.model:hover{background:#f4f8f7}.model[aria-pressed=true]{background:#ecf8f4;border-color:#a6d7c8}
+.model .name{font-weight:600;white-space:nowrap}.model .digit{font-weight:700;font-size:21px}
+.prob{display:flex;align-items:center;gap:9px}
+.meter{flex:1;height:7px;border-radius:10px;background:#dde8e5;overflow:hidden}
+.fill{display:block;height:100%;background:#6b8b95;border-radius:10px;width:0}
+.model[aria-pressed=true] .fill{background:var(--teal)}
+.score,.test,.digit,.value{font-variant-numeric:tabular-nums}
+.score{min-width:53px;text-align:right;font-size:14px}
+.test{font-size:14px;color:var(--muted)}
+.details{border-top:1px solid var(--edge);padding-top:16px;margin-top:14px}
+#detailLabel{font-size:15px;font-weight:650}
+.bars{display:grid;grid-template-columns:repeat(10,1fr);gap:8px;margin:10px 0}
+.bar{display:flex;flex-direction:column;align-items:center;justify-content:end;gap:5px;font-size:13px;color:var(--muted)}
+.stem{height:68px;width:65%;border-radius:5px;position:relative;background:#f1f5f4;overflow:hidden}
+.stem i{position:absolute;bottom:0;left:0;background:#6996a8;width:100%;border-radius:4px;min-height:1px}
+.bar.winner i{background:var(--teal)}.bar.winner{color:var(--teal);font-weight:700}
+.tabular{font-family:Consolas,'Courier New',monospace;font-size:13px}
+#trace{margin:18px 0;display:grid;grid-template-columns:1.05fr .95fr .95fr 1.25fr;gap:25px;align-items:center}
+#trace .group{min-width:0}#trace p{margin-top:6px}
+.values{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 9px;margin-top:10px}
+.values span{padding:4px 6px;border:1px solid var(--edge);background:#f7faf9;border-radius:6px;font:14px/1.4 Consolas,monospace;text-align:center}
+#scales{grid-template-columns:repeat(3,1fr)}
+details{border-top:1px solid var(--edge);padding:15px 4px;color:var(--muted);font-size:14px}
+details p{max-width:88ch;margin-top:9px}
+summary{cursor:pointer;color:var(--ink);font-weight:600}
+footer{padding-top:8px;padding-bottom:32px;font-size:13px;color:var(--muted);display:flex;justify-content:space-between;gap:14px}
+@media(max-width:920px){.grid{grid-template-columns:minmax(265px,.9fr) 1.5fr}.legend,.model{gap:6px;grid-template-columns:1.2fr .4fr 1fr .73fr}.panel{padding:16px}.model{padding:8px 6px;font-size:14px}.legend{padding:0 7px}.score,.test{font-size:13px}.meter{display:none}.prob{justify-content:center}.legend>*:nth-child(3){text-align:center}#trace{grid-template-columns:repeat(2,1fr);gap:18px}}
+@media(max-width:760px){main,header,footer{padding-left:16px;padding-right:16px}.grid{grid-template-columns:1fr}.hero{padding:19px 0}.hero p{font-size:15px}.hero .eyebrow{display:none}#pad{max-width:330px}.samples{max-width:390px;margin:10px auto 0}.legend,.model{grid-template-columns:1.27fr .43fr .9fr .75fr}.input{display:grid;grid-template-columns:1fr}.local{font-size:12px}.brand{font-size:14px}.samples button{padding:9px 0}.subtitle,.small{font-size:13px}.input .small{text-align:center}#trace{grid-template-columns:1fr 1fr}#trace>.intro,#trace>.group:last-child{grid-column:1/-1}.values{gap:5px}.values span{font-size:12px;padding:4px 1px}#scales{grid-template-columns:repeat(3,1fr)}.model .name{font-size:13px}.test,.score,.legend{font-size:12px}.bar{font-size:12px}footer{flex-wrap:wrap}}
+@media(max-width:390px){.legend,.model{gap:2px;grid-template-columns:1.1fr .4fr .8fr .62fr}.legend,.score,.test{font-size:11px}.model .name{font-size:12px}.panel{padding:12px}.model{padding:6px 2px}.brand{gap:6px}.logo{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Jilin Feng <span style="font-weight:400;color:#81959a">/</span> MNIST</div>
+  <span class="local">Runs locally</span>
+</header>
+<main>
+  <div class="hero">
+    <div><h1>One digit, four models.</h1><p>Draw a digit to compare a CNN, a classical gate and two simulated quantum circuits.</p></div>
+    <span class="eyebrow" id="protocol"></span>
+  </div>
+  <div class="grid">
+    <section class="panel input">
+      <div class="line"><h2>Draw here</h2><div class="controls"><button id="undo" type="button">Undo</button><button id="clear" type="button">Clear</button></div></div>
+      <canvas id="pad" width="420" height="420" aria-label="Handwriting area. Alternatively, choose an example digit below."></canvas>
+      <p class="small">Try a sample stroke or draw over it to start fresh.</p>
+      <div class="samples" aria-label="Illustrative digits" id="examples"></div>
+    </section>
+    <section class="panel outputs">
+      <div class="line"><h2>Predictions</h2><span id="status" class="small" role="status" aria-live="polite"></span></div>
+      <p class="subtitle">Choose a row to see the model’s scores for all ten digits.</p>
+      <div class="legend"><span>Model</span><span>Digit</span><span>Top score</span><span>Test mean</span></div>
+      <div id="rows"></div>
+      <div class="details">
+        <div class="line"><span id="detailLabel"></span><span class="tabular" id="best"></span></div>
+        <div class="bars" id="bars" role="img" aria-label="Class probabilities"></div>
+        <p class="small">The top score is a softmax probability for this drawing. Test means come from the held-out MNIST images.</p>
+      </div>
+    </section>
+  </div>
+  <section id="trace" class="panel">
+    <div class="intro"><h2>Inside the hybrid</h2><p class="small">Follow this image through the four-qubit simulator.</p></div>
+    <div class="group"><div class="eyebrow">Input angles · rad</div><div class="values" id="angles"></div></div>
+    <div class="group"><div class="eyebrow">Pauli-Z means</div><div class="values" id="z"></div></div>
+    <div class="group"><div class="eyebrow">Six channel scales</div><div class="values" id="scales"></div></div>
+  </section>
+  <details>
+    <summary>How to read this experiment</summary>
+    <p id="about"></p>
+    <p>The CNN has no channel gate. The MLP uses a classical nonlinear map. The frozen circuit keeps its angles fixed while training the surrounding layers. The hybrid updates its circuit by backpropagation. Small differences across seeds and batches are expected.</p>
+    <p>Input strokes are centered and resized to 28 × 28 pixels. The sample strokes are illustrations. Drawings may differ from MNIST, and high softmax scores can be wrong. The four models run entirely in this page using embedded weights. The circuit is a classical statevector simulation.</p>
+  </details>
+</main>
+<footer><span>Jilin Feng · University of Maryland, College Park</span><span>No uploads · No hardware jobs</span></footer>
+<script id="payload" type="application/json">/* payload */</script>
+<script>
+/* inference */
+</script>
+<script>
+/* ui */
+</script>
+</body>
+</html>

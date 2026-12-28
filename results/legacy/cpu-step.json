@@ -1,0 +1,80 @@
+{
+  "torch": "2.9.0.dev20250629+cu128",
+  "device": "cpu",
+  "device_name": null,
+  "data": "official MNIST training indices 0 through 3",
+  "models": {
+    "classical_cnn": {
+      "optimizer_first": {
+        "loss_before_step": 0.008439707569777966,
+        "groups": {
+          "CNN": {
+            "tensors": 8,
+            "tracked": 8,
+            "with_grad": 8,
+            "updated": 8
+          }
+        }
+      },
+      "move_first": {
+        "loss_before_step": 0.008439707569777966,
+        "groups": {
+          "CNN": {
+            "tensors": 8,
+            "tracked": 8,
+            "with_grad": 8,
+            "updated": 8
+          }
+        }
+      }
+    },
+    "hybrid_qnn": {
+      "optimizer_first": {
+        "loss_before_step": 0.006968196481466293,
+        "groups": {
+          "MappingNetwork": {
+            "tensors": 8,
+            "tracked": 8,
+            "with_grad": 0,
+            "updated": 0
+          },
+          "QuantumNN": {
+            "tensors": 24,
+            "tracked": 24,
+            "with_grad": 0,
+            "updated": 0
+          },
+          "CNN": {
+            "tensors": 8,
+            "tracked": 8,
+            "with_grad": 8,
+            "updated": 8
+          }
+        }
+      },
+      "move_first": {
+        "loss_before_step": 0.006968196481466293,
+        "groups": {
+          "MappingNetwork": {
+            "tensors": 8,
+            "tracked": 8,
+            "with_grad": 0,
+            "updated": 0
+          },
+          "QuantumNN": {
+            "tensors": 24,
+            "tracked": 24,
+            "with_grad": 0,
+            "updated": 0
+          },
+          "CNN": {
+            "tensors": 8,
+            "tracked": 8,
+            "with_grad": 8,
+            "updated": 8
+          }
+        }
+      }
+    }
+  }
+}

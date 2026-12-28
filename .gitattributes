@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.png binary
+*.pt binary
+*.pth binary
+# Preserve the byte identity of the source snapshot across platforms.
+archive/2025/** -text
+# Rebuilt from the first seed of the CPU full run by the demo command.
+demo/MNIST-Lab.html linguist-generated=true
